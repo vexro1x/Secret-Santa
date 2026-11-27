@@ -145,7 +145,7 @@ async function unseal(code,salt,d){var k=await dk(code,salt);
 function newCode(){var A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(8)),s="";for(var i=0;i<8;i++){s+=A[r[i]%A.length];if(i===3)s+="-"}return s}
 
 /* views */
-function noAccess(){app.innerHTML=pill("Can’t connect")+'<h1>Secret Santa</h1><p class="sub">The site couldn’t reach its database. Check the Supabase URL and key at the top of the script.</p>'}
+function noAccess(e){var m=e&&e.message?e.message:String(e||"");app.innerHTML=pill("Can’t connect")+'<h1>Secret Santa</h1><p class="sub">The site couldn’t reach its database. Check the Supabase URL and key at the top of the script.</p><div class="card"><h2>What it says</h2><p class="hint" style="margin:0;word-break:break-word">'+esc(m)+'</p></div>'}
 function waiting(){app.innerHTML=pill("Almost there")+'<h1>Not drawn yet.</h1><p class="sub">The organizer hasn’t drawn names. Check back once they’ve sent you a login code.</p><p><button class="ghost" id="org" type="button">I’m the organizer</button></p>';$("org").onclick=orgAsk}
 
 function setupView(){
@@ -332,7 +332,7 @@ async function api(method,qs,body,extra){
   var ok=orgKey();if(ok)h["x-organizer-key"]=ok;
   if(extra)for(var k in extra)h[k]=extra[k];
   var r=await fetch(CFG.url.replace(/\/$/,"")+"/rest/v1/kv"+qs,{method:method,headers:h,body:body?JSON.stringify(body):undefined});
-  if(!r.ok)throw new Error("db "+r.status);return r}
+  if(!r.ok){var t="";try{t=await r.text()}catch(x){}throw new Error("HTTP "+r.status+" "+t.slice(0,200))}return r}
 function makeDb(){return {doc:function(path){var q="?path=eq."+encodeURIComponent(path);return {
   get:async function(){var r=await api("GET",q+"&select=data"),j=await r.json();return {exists:j.length>0,data:function(){return j[0]&&j[0].data}}},
   set:async function(d){await api("POST","?on_conflict=path",{path:path,data:d},{Prefer:"resolution=merge-duplicates,return=minimal"})},
@@ -350,10 +350,11 @@ function orgAsk(){clearTimers();
 /* boot */
 (async function(){
   try{
+    if(/PASTE_YOUR/.test(CFG.url+CFG.key))throw new Error("The Supabase URL and key at the top of the script are still the placeholders. Paste your real values in, save, and redeploy.");
     X.db=makeDb();X.owner=!!orgKey();
     var s=await X.db.doc("event/main").get();
     if(s.exists){X.ev=s.data();loginView()}else if(X.owner)setupView();else waiting();
-  }catch(e){noAccess()}
+  }catch(e){noAccess(e)}
 })();
 })();
 </script>
